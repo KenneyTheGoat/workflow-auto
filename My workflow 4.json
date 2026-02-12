@@ -1,0 +1,371 @@
+{
+  "name": "My workflow 4",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadd-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1f3504b0-664f-45ac-a280-2f07c17f96da",
+      "name": "Webhook",
+      "webhookId": "afd409d3-0c42-458e-878a-1b2d417fc0b4"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the raw incoming data\nlet data = $input.first().json;\n\n// If the real payload is nested under \"body\" (common in production/web forms), use that\nif (data.body && typeof data.body === 'object') {\n  data = data.body;\n}\n\n// Now clean the fields (with safe defaults)\nlet revenueStr = (data.monthly_revenue || '').toString().replace(/[^0-9.]/g, '');\nlet revenue = revenueStr ? parseFloat(revenueStr) : 0;\n\nlet challenge = (data.biggest_challenge || '').trim();\nlet challengeLength = challenge.length;\n\n// Return the enriched item (spread original + cleaned fields)\nreturn [{\n  json: {\n    ...data,                    // keep all original fields\n    revenue_clean: revenue,\n    challenge_length: challengeLength,\n    biggest_challenge: challenge  // cleaned/trimmed version\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        0
+      ],
+      "id": "b2f7d915-087d-4cdd-b096-51295cb38700",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        0
+      ],
+      "id": "4286cadb-c869-41dd-915a-e095e20a39e9",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "670a4c34-053f-4d44-a3d5-55b8f0f84bfe",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "4dd4d67a-1070-41ea-b663-e7635f7be9ea",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "9ece4979-06d8-49be-a9f7-cd579b2a8699",
+              "name": "qualification_status",
+              "value": "NOT QUALIFIED",
+              "type": "string"
+            },
+            {
+              "id": "0a6dc533-6345-4fe4-8688-27e68d11a225",
+              "name": "response",
+              "value": "=Subject: Thank You for Your Interest  Hi {{ $json.name }},  Thank you for reaching out and sharing about your {{ $json.business_type }} business. I appreciate you taking the time.  At this stage, my coaching program is tailored for businesses already generating $10K+/month and facing specific scaling challenges. It looks like you're on an exciting path, but we might not be the best fit right now.  I'll add you to my newsletter for tips on growing your business. Feel free to reach out in the future!  Best, Sarah Chen",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        656,
+        96
+      ],
+      "id": "c4573d99-45e9-4f75-ad70-5ffd5f676482",
+      "name": "NOTQUALIFIED"
+    },
+    {
+      "parameters": {
+        "resource": "conversation",
+        "messages": {
+          "values": [
+            {
+              "content": "=You are Sarah Chen, a business coach helping service-based entrepreneurs scale to $50K/month.\nGenerate a personalized email response to this lead:\nName: {{ $json.name }}\nEmail: {{ $json.email }}\nBusiness: {{ $json.business_type }}\nRevenue: {{ $json.monthly_revenue }}\nChallenge: {{ $json.biggest_challenge }}\nHow heard: {{ $json.how_did_you_hear }}\nPhone: {{ $json.phone }}\n\nThe email should:\n- Acknowledge their specific challenge empathetically.\n- Position yourself as the solution with a brief example.\n- Include a soft CTA to book a call (e.g., link to your calendar like calendly.com/sarahchen/discovery).\n- Keep it under 300 words, professional, and warm.\n- Subject line: \"Re: Your Inquiry - Let's Scale Your {{ $json.business_type }} Business\"\n- Sign off: Best, Sarah Chen"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        656,
+        -96
+      ],
+      "id": "dd5bb7c3-a029-4108-8d89-716172e4eb4c",
+      "name": "Qualified Response",
+      "credentials": {
+        "openAiApi": {
+          "id": "KngiOpyh7FAulrMP",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "01b4a212-01f5-48e8-af6b-cf9d695a3efe",
+              "leftValue": "={{ $json.revenue_clean }}",
+              "rightValue": 10000,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "ed4de52e-bd21-4f51-bd65-069335a254f0",
+              "leftValue": "={{ $json.challenge_length }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "c89cede6-a67e-421f-a14e-50e803f76ead",
+      "name": "Is Qualified ?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "12bb1054-8b8b-42f5-81d4-ecd280108f54",
+              "leftValue": "={{ ($json.text || $json.message?.content || $json.data?.[0]?.content?.[0]?.text || '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        864,
+        -96
+      ],
+      "id": "08d580ea-9de8-4c11-a88a-18fc793c9a8a",
+      "name": "AI Success ?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        96
+      ],
+      "id": "e3a50065-6e1d-423d-972b-2bf536755a55",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"to_email\": \"{{ $json.email }}\",\n  \"subject\": \"Re: Your Inquiry - Let's Scale Your {{ $json.business_type }} Business\",\n  \"email_body\": \"{{ ($json.text || $json.message?.content || $json.data?.[0]?.content?.[0]?.text || '').trim() }}\",\n  \"lead_name\": \"{{ $json.name }}\",\n  \"business_type\": \"{{ $json.business_type }}\",\n  \"phone\": \"{{ $json.phone }}\",\n  \"source\": \"{{ $json.how_did_you_hear }}\"\n}\n\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1072,
+        -176
+      ],
+      "id": "983e166c-0d7c-4699-b601-ad631535131b",
+      "name": "AI Success"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1682ee8e-f1a9-443c-8106-caa67bffe748",
+              "name": "auto_response",
+              "value": "QUALIFIED (Email generation failed due to AI Error)",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1072,
+        0
+      ],
+      "id": "fd2ec5ef-f15b-4e7c-9231-ff090cf07cd1",
+      "name": "AI Fail"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Is Qualified ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Qualified ?": {
+      "main": [
+        [
+          {
+            "node": "Qualified Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NOTQUALIFIED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualified Response": {
+      "main": [
+        [
+          {
+            "node": "AI Success ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Success ?": {
+      "main": [
+        [
+          {
+            "node": "AI Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Fail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NOTQUALIFIED": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Success": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Fail": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "ba7c46ed-6995-45c2-a47a-26483b3f2116",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1ac78326d7a983d60dc341b2a8a8143dbfe494d50b0451a8070c26addc9d994e"
+  },
+  "id": "7oBe-yU-o0ZK44YydmDc3",
+  "tags": []
+}
